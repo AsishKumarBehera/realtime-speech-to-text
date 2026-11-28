@@ -6,7 +6,8 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 export const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
-  .map((s) => s.trim());
+  .map((s) => s.trim().replace(/\/+$/, '')) // "https://x.vercel.app/" → "https://x.vercel.app"
+  .filter(Boolean);
 
 const app = express();
 

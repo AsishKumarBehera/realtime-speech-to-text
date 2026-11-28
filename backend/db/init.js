@@ -5,20 +5,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
+import { connectionOptions } from '../src/config/dbOptions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const { DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME } = process.env;
+const { DB_USER, DB_NAME } = process.env;
 
 let conn;
 try {
-  conn = await mysql.createConnection({
-    host: DB_HOST,
-    port: Number(DB_PORT) || 3306,
-    user: DB_USER,
-    password: DB_PASSWORD,
-    multipleStatements: true,
-    ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: true } : undefined,
-  });
+  conn = await mysql.createConnection({ ...connectionOptions(), multipleStatements: true });
 } catch (err) {
   console.error(`Could not connect to MySQL as "${DB_USER}": ${err.message}`);
   console.error('Check DB_USER / DB_PASSWORD in backend/.env');

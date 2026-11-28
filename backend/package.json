@@ -4,6 +4,9 @@
   "description": "Express + MySQL + Gemini Live backend for real-time speech to text",
   "type": "module",
   "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",

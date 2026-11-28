@@ -1,17 +1,28 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
+import { connectionOptions } from './dbOptions.js';
 
 // A pool reuses connections instead of opening a new one per request.
 const pool = mysql.createPool({
-  host: process.env.DB_HOST,
-  port: Number(process.env.DB_PORT) || 3306,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
+  ...connectionOptions(),
   database: process.env.DB_NAME,
-  charset: 'utf8mb4', // needed for Hindi (Devanagari) text
   waitForConnections: true,
   connectionLimit: 10,
-  // Cloud MySQL providers (Aiven, TiDB, etc.) usually require SSL
-  ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: true } : undefined,
+  enableKeepAlive: true, // cloud databases drop idle connections
 });
+
+/**
+ * Creates the tables if they don't exist yet (safe to run on every start).
+ * This means a fresh cloud database needs no manual setup.
+ */
+export async function ensureSchema() {
+  const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../db/schema.sql');
+  const sql = await fs.readFile(file, 'utf8');
+  for (const statement of sql.split(';').map((s) => s.trim()).filter(Boolean)) {
+    await pool.query(statement);
+  }
+}
 
 export default pool;

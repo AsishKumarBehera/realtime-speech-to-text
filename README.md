@@ -173,6 +173,18 @@ CREATE TABLE transcriptions (
 ) CHARSET=utf8mb4;
 ```
 
+## Deployment
+
+| Part | Host | Notes |
+|---|---|---|
+| MySQL | [Aiven](https://aiven.io) (free MySQL plan) | TLS required. Set `DB_SSL=true` and `DB_SSL_CA` to Aiven's CA certificate |
+| Backend | [Render](https://render.com) (free web service) | Supports WebSockets. Root directory `backend`, start command `npm start` |
+| Frontend | [Vercel](https://vercel.com) | Root directory `frontend`. `vercel.json` rewrites all routes to `index.html` for client-side routing |
+
+- The backend creates its tables on startup (`CREATE TABLE IF NOT EXISTS`), so a new database needs no manual setup.
+- `CLIENT_URL` on the backend must be the exact frontend URL, or the browser blocks the requests (CORS).
+- The Render free tier sleeps after 15 minutes without traffic, so the first request afterwards can take about 50 seconds while the server wakes up.
+
 ## Known limitations and next steps
 
 - **No authentication.** All users share one history. Next step: user accounts, with `user_id` on each transcript.
