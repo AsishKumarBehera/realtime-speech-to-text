@@ -6,8 +6,13 @@
 export function sslOptions() {
   if (process.env.DB_SSL !== 'true') return undefined;
   // Some dashboards store multi-line values with literal "\n" — turn them back into newlines
-  const ca = process.env.DB_SSL_CA?.replace(/\\n/g, '\n').trim();
-  return ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: true };
+  let ca = process.env.DB_SSL_CA?.replace(/\\n/g, '\n').trim();
+  if (!ca) return { rejectUnauthorized: true };
+  // Accept the certificate body alone too: add the PEM header/footer Node.js needs
+  if (!ca.includes('-----BEGIN CERTIFICATE-----')) {
+    ca = `-----BEGIN CERTIFICATE-----\n${ca.replace(/\s+/g, '\n')}\n-----END CERTIFICATE-----`;
+  }
+  return { ca, rejectUnauthorized: true };
 }
 
 export function connectionOptions() {
