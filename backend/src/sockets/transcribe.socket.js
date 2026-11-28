@@ -1,4 +1,5 @@
 import { openTranscriptionSession } from '../services/gemini.service.js';
+import { createDebugRecorder, debugEnabled } from './debugRecorder.js';
 
 const MAX_SESSION_MS = Number(process.env.MAX_SESSION_MINUTES || 10) * 60 * 1000;
 const MAX_CHUNK_BYTES = 64 * 1024; // a 100 ms chunk is 3.2 KB
@@ -22,9 +23,21 @@ export function registerTranscribeSocket(io) {
     let onFinalWaiter = null;
     let maxTimer = null;
     let closingOnPurpose = false;
+    let debug = null; // dev-only recorder (DEBUG_AUDIO=true)
+
+    function saveDebug() {
+      if (!debug) return;
+      try {
+        debug.save();
+      } catch (err) {
+        console.error('[debug] could not save:', err.message);
+      }
+      debug = null;
+    }
 
     function closeSession() {
       clearTimeout(maxTimer);
+      saveDebug();
       if (!live) return;
       closingOnPurpose = true;
       live.close();
@@ -35,21 +48,29 @@ export function registerTranscribeSocket(io) {
       closeSession(); // one session per socket
       pendingInterim = '';
       closingOnPurpose = false;
+      if (debugEnabled()) debug = createDebugRecorder({ language, model: process.env.GEMINI_LIVE_MODEL });
       try {
         const session = await openTranscriptionSession({
           language,
           onInterim: (text) => {
             pendingInterim = text;
+            debug?.event('interim', { text });
             socket.emit('interim', { text });
           },
           onFinal: (text, languageCode) => {
             pendingInterim = '';
+            debug?.event('final', { text, languageCode });
             socket.emit('final', { text, languageCode });
             onFinalWaiter?.();
           },
-          onError: (message) => console.error(`[${socket.id}] Gemini error:`, message),
+          onError: (message) => {
+            debug?.event('gemini-error', { message });
+            console.error(`[${socket.id}] Gemini error:`, message);
+          },
           onClose: (reason) => {
+            debug?.event('gemini-close', { reason });
             if (live !== session || closingOnPurpose) return;
+            saveDebug();
             live = null;
             clearTimeout(maxTimer);
             socket.emit('session-closed', { reason: reason || 'Transcription service disconnected' });
@@ -69,12 +90,14 @@ export function registerTranscribeSocket(io) {
 
     socket.on('audio', (chunk) => {
       if (!live || !Buffer.isBuffer(chunk) || chunk.length > MAX_CHUNK_BYTES) return;
+      debug?.addAudio(chunk);
       live.sendAudio(chunk);
     });
 
     socket.on('stop', async (ack = () => {}) => {
       if (!live) return ack({ ok: true });
       const session = live;
+      debug?.event('stop-requested', {});
       session.endAudio();
 
       // Give Gemini a moment to transcribe the last words, then wait
