@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS transcriptions (
+  id           INT AUTO_INCREMENT PRIMARY KEY,
+  title        VARCHAR(255) NOT NULL DEFAULT 'Untitled',
+  text         TEXT NOT NULL,
+  language     VARCHAR(50)  NOT NULL DEFAULT 'hi-en',
+  duration_sec INT          NOT NULL DEFAULT 0,
+  created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
